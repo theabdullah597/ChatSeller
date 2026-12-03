@@ -12,7 +12,9 @@ export default async function BusinessProfilePage({ params }: Props) {
   const { id } = await params;
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (authError) throw new Error(`Could not verify your session: ${authError.message}`);
+  if (authError && authError.name !== "AuthSessionMissingError") {
+    throw new Error(`Could not verify your session: ${authError.message}`);
+  }
   if (!user) redirect("/login");
 
   const { data: business, error: businessError } = await supabase
@@ -49,6 +51,10 @@ export default async function BusinessProfilePage({ params }: Props) {
           <div><dt className="text-sm text-[#64736d]">Return policy</dt><dd className="mt-1 whitespace-pre-wrap font-semibold">{settings.return_policy || "Not set"}</dd></div>
           <div><dt className="text-sm text-[#64736d]">Refund policy</dt><dd className="mt-1 whitespace-pre-wrap font-semibold">{settings.refund_policy || "Not set"}</dd></div>
         </dl>
+        <div className="mt-8 flex flex-wrap gap-3 border-t border-emerald-900/10 pt-6">
+          <Link className="rounded-xl bg-[#167c63] px-4 py-2.5 text-sm font-semibold text-white" href={`/dashboard/business/${id}/products`}>Manage products</Link>
+          <Link className="rounded-xl border border-emerald-900/15 px-4 py-2.5 text-sm font-semibold" href={`/dashboard/business/${id}/faqs`}>Manage FAQs</Link>
+        </div>
       </section>
     </main>
   );

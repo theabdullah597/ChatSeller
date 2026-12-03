@@ -1,6 +1,6 @@
 # ChatSeller
 
-ChatSeller is a mobile-first SaaS shop assistant for small businesses that sell through WhatsApp. This repository is being built phase by phase. **Phase 1 is implemented:** Next.js setup, Supabase email/Google auth, business onboarding, profile display, and the complete initial database/RLS schema. Later integrations are described below but are not claimed as implemented yet.
+ChatSeller is a mobile-first SaaS shop assistant for small businesses that sell through WhatsApp. This repository is being built phase by phase. **Phases 1 and 2 are implemented locally:** project setup, Supabase email/Google auth, business onboarding, product/variant catalog, private product photos, CSV import, FAQs, and low-stock alerts. WhatsApp and AI integrations are not implemented yet.
 
 Track implementation status, verification, and remaining external setup in [`PROGRESS.md`](./PROGRESS.md). Update it at the end of each phase.
 
@@ -16,6 +16,8 @@ src/
     auth/callback/route.ts       # OAuth/email confirmation callback
     auth/signout/route.ts        # Sign out
     dashboard/                   # Business workspace and profile
+      business/[id]/products/    # Products, variants, stock, and CSV import
+      business/[id]/faqs/        # FAQ management
     login/                       # Email/password and Google login/signup
       login-form.tsx
     onboarding/business/         # Business profile setup
@@ -25,6 +27,9 @@ src/
   lib/supabase/
     client.ts                    # Browser Supabase client
     server.ts                    # Server Component/Route Handler client
+  lib/catalog/
+    csv.ts                       # CSV parser and catalog validation
+    csv.test.ts                  # Focused CSV parser tests
   proxy.ts                       # Refresh Supabase auth cookies (Next.js 16)
 supabase/
   migrations/
@@ -32,7 +37,7 @@ supabase/
 README.md
 ```
 
-Planned folders as the later phases are implemented: `src/app/dashboard/{products,faqs,inbox,orders,customers,analytics,billing,admin}`, `src/app/api/{webhooks,whatsapp}`, `src/lib/{ai,whatsapp,validation}`, and `src/components/`.
+Planned folders as the later phases are implemented: `src/app/dashboard/{inbox,orders,customers,analytics,billing,admin}`, `src/app/api/{webhooks,whatsapp}`, `src/lib/{ai,whatsapp,validation}`, and `src/components/`.
 
 ## Complete database schema
 
@@ -53,7 +58,7 @@ Apply `supabase/migrations/202612020001_initial_schema.sql` in the Supabase SQL 
 
 ## Environment variables
 
-Copy `.env.example` to `.env.local`.
+Use `.env.local` for local secrets. It is ignored by Git. If it does not exist, copy `.env.example` once; otherwise edit your existing `.env.local` without overwriting its values.
 
 | Variable | Needed when | Where it comes from |
 |---|---|---|
@@ -101,15 +106,17 @@ $rng.Dispose()
 - **`WHATSAPP_ACCESS_TOKEN_ENCRYPTION_KEY`** — Generate 32 random bytes with the first PowerShell command above and base64 encode them. It is an app-owned encryption key, not a Meta value. Keep a secure backup: losing it means previously encrypted WhatsApp tokens cannot be decrypted.
 - **`GEMINI_API_KEY`** — Create/copy a key from [Google AI Studio API keys](https://aistudio.google.com/apikey). Keep it server-only; never add a `NEXT_PUBLIC_` prefix.
 
-Phase 1 does not yet read or require the server-only WhatsApp, Gemini, Supabase secret, or cron variables.
+Phase 1 and Phase 2 do not yet read or require the server-only WhatsApp, Gemini, Supabase secret, or cron variables.
 
 ## Phase 1: local setup and test
+
+Use Node.js 22.6 or newer and npm.
 
 1. Create a Supabase project and copy its project URL and publishable key from **Project Settings → API Keys**.
 2. In Supabase **SQL Editor**, run the full migration from `supabase/migrations/202612020001_initial_schema.sql`.
 3. In Supabase **Authentication → URL Configuration**, set the local site URL to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to the redirect allow list.
 4. For Google login, enable the Google provider under Supabase **Authentication → Providers** and configure the OAuth client/redirect URI shown by Supabase. Email/password works without Google.
-5. Copy `.env.example` to `.env.local`; fill `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+5. If you do not already have `.env.local`, copy `.env.example` to it. Fill `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Do not overwrite an existing `.env.local` that contains your keys.
 6. Install dependencies and start the app:
 
    ```powershell
@@ -125,8 +132,22 @@ Phase 1 does not yet read or require the server-only WhatsApp, Gemini, Supabase 
    ```powershell
    npm run typecheck
    npm run lint
+   npm test
    npm run build
    ```
+
+## Phase 2: catalog and FAQ test
+
+Phase 2 uses the existing `products`, `product_variants`, and `faqs` tables, storage bucket, and RLS policies from the initial migration; **no additional database migration is needed**. Make sure that migration has already been applied.
+
+1. Sign in, open the business profile, and choose **Manage products**.
+2. Create a product with a price and currency. Add one or more JPEG, PNG, or WebP photos (maximum 5 MB each), then edit it, toggle its active state by editing, and delete it.
+3. Add, edit, deactivate, and delete variants. Verify that size/color/SKU and stock changes persist after a reload.
+4. Verify the dashboard displays active variants with five or fewer items as low-stock alerts and links to the product catalog.
+5. Download the CSV template. Fill `name` and `price`; optional columns are `description`, `currency` (defaults to PKR), `category`, `size`, `color`, `stock_quantity`, `sku`, and `is_active`. Use multiple rows with the same product fields to define its variants. Upload the CSV and confirm products/variants appear. Invalid files are rejected with row-specific messages; a database failure may leave already imported products in place, which the UI reports.
+6. Open **Manage FAQs** and test add/edit/activate/deactivate/delete, then reload to verify persistence.
+7. Test a second business account: it must not be able to read or change the first business’s products, images, variants, or FAQs.
+8. Run `npm test`, `npm run typecheck`, `npm run lint`, and `npm run build`.
 
 For production, also test that unauthenticated users are redirected from the dashboard, invalid business types/profile values are rejected by the database function, and Google/email confirmation callbacks return to `/dashboard`.
 
@@ -138,7 +159,7 @@ For production, also test that unauthenticated users are redirected from the das
 4. For a live number, create a Meta Business System User, assign the WABA and phone number, and grant the required WhatsApp messaging/management permissions. Generate a long-lived token and store it as a business credential through the app’s encrypted server-side path; do not put it in `.env.local` or browser code.
 5. Once the webhook phase exists, expose the local Next.js app with `ngrok http 3000`, register the HTTPS callback URL ending in `/api/webhooks/whatsapp` in Meta’s Webhooks configuration, and enter the same `WHATSAPP_VERIFY_TOKEN`. Subscribe to the WhatsApp `messages` field. Keep the Meta app secret on the server for signature verification.
 
-The webhook endpoint, token encryption/decryption code, message send flow, and ngrok integration are **not implemented in Phase 1**.
+The webhook endpoint, token encryption/decryption code, message send flow, and ngrok integration are **not implemented yet**.
 
 ## Vercel deployment
 
@@ -152,8 +173,8 @@ The webhook endpoint, token encryption/decryption code, message send flow, and n
 
 ## Planned phases
 
-1. **Phase 1 — Setup, database, auth, business profile:** implemented here.
-2. **Phase 2 — Catalog:** product/variant CRUD, private image upload, CSV import, FAQs.
+1. **Phase 1 — Setup, database, auth, business profile:** implemented; live Supabase account/RLS test remains external.
+2. **Phase 2 — Catalog:** product/variant CRUD, private image upload, CSV import, FAQ CRUD, low-stock alerts implemented locally; live Supabase storage/RLS tests remain external.
 3. **Phase 3 — WhatsApp and AI:** signed webhook, idempotent inbound handling, knowledge-grounded short replies, media capture, rate/spam controls.
 4. **Phase 4 — Orders:** confirmation flow, stock updates, order management, CSV export.
 5. **Phase 5 — Inbox:** human takeover, owner replies, filters, dashboard and analytics.
@@ -161,6 +182,6 @@ The webhook endpoint, token encryption/decryption code, message send flow, and n
 7. **Phase 7 — Automation:** opt-out-aware follow-ups, template broadcasts, daily summaries.
 8. **Phase 8 — Launch readiness:** landing page expansion, privacy/terms/data deletion, accessibility, security review, deployment hardening.
 
-## Phase 1 limitations
+## Current limitations
 
-The landing page and auth/onboarding are usable, but this phase does not connect a WhatsApp number, send/receive messages, or implement AI, products, orders, billing, admin, privacy/terms, or automated summaries. Database tables are present for the product roadmap; their UI and workflows will be implemented in their named phases. No live Supabase credentials were supplied, so cloud auth, SQL execution, and end-to-end account isolation must be exercised in your Supabase project using the checklist above.
+The landing page and auth/onboarding are usable. The catalog depends on the initial Supabase migration and its private storage bucket being applied. WhatsApp, Gemini replies, orders, billing, admin, privacy/terms, and automated summaries are still pending their named phases. Exercise cloud auth, SQL, storage uploads, and end-to-end tenant isolation in your Supabase project using the checklists above.

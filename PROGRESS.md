@@ -7,7 +7,7 @@ This file is the phase-by-phase source of truth for implementation status. Updat
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Project setup, database, auth, business profile | Implemented; local checks pass; Supabase cloud setup not verified |
-| 2 | Product catalog and FAQs | Not started |
+| 2 | Product catalog and FAQs | Implemented locally; live Supabase/storage/RLS behavior not verified |
 | 3 | WhatsApp webhook and Gemini AI replies | Not started |
 | 4 | Order-taking flow and orders page | Not started |
 | 5 | Inbox, human takeover, dashboard analytics | Not started |
@@ -42,9 +42,32 @@ This file is the phase-by-phase source of truth for implementation status. Updat
 
 ## Phase 2 — Product catalog and FAQs
 
-**Status:** Not started.
+**Status:** Implemented locally; verify against the configured Supabase project before treating it as production-ready.
 
-**Planned deliverables:** product and variant CRUD, stock management, private image upload, CSV import/template, low-stock indicators, and FAQ CRUD.
+**Implemented**
+
+- Product create, edit, delete, active/inactive state, price/currency/category/description, and private photo uploads (JPEG/PNG/WebP; 5 MB each, up to 5 photos).
+- Product variant create, edit, delete, active/inactive state, SKU, size/color, and non-negative stock.
+- CSV template download and CSV import with quoted-field support, product grouping for variant rows, validation, a 2 MB / 500-row cap, and explicit partial-failure reporting.
+- FAQ create, edit, activate/deactivate, and delete.
+- Dashboard low-stock list for active variants with five or fewer in stock.
+- Focused CSV parser tests in `src/lib/catalog/csv.test.ts`.
+
+**Verification**
+
+- `npm test` — 3 CSV parser tests passed.
+- `npm run typecheck` — passed.
+- `npm run lint` — passed.
+- `npm run build` — passed.
+
+**External setup and acceptance checks**
+
+- Apply the initial migration; Phase 2 does not need another SQL migration.
+- Test product/FAQ CRUD and private image uploads with an authenticated business in Supabase.
+- Test tenant isolation for product/variant/FAQ queries and business-folder image access using a second account.
+- Confirm low-stock alerts update when variant stock is edited.
+
+**Known scope:** CSV is supported (not Excel). CSV imports can partially succeed if Supabase rejects an individual product or its variants; the UI reports imported groups and failures. Stock alerts use a fixed threshold of five items.
 
 ## Phase 3 — WhatsApp webhook and Gemini AI replies
 

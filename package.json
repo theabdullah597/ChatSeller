@@ -2,13 +2,17 @@
   "name": "chatseller",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.6.0"
+  },
   "description": "WhatsApp sales assistant for small businesses",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test src/lib/catalog/csv.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
