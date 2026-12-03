@@ -113,9 +113,16 @@ Phase 1 and Phase 2 do not yet read or require the server-only WhatsApp, Gemini,
 Use Node.js 22.6 or newer and npm.
 
 1. Create a Supabase project and copy its project URL and publishable key from **Project Settings → API Keys**.
-2. In Supabase **SQL Editor**, run the full migration from `supabase/migrations/202612020001_initial_schema.sql`.
+2. In Supabase **SQL Editor**, open `supabase/migrations/202612020001_initial_schema.sql`, paste its full contents, and run it. This creates the tables, RLS policies, and private `product-images` bucket used by the app.
 3. In Supabase **Authentication → URL Configuration**, set the local site URL to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to the redirect allow list.
-4. For Google login, enable the Google provider under Supabase **Authentication → Providers** and configure the OAuth client/redirect URI shown by Supabase. Email/password works without Google.
+4. To enable Google login:
+   - In Google Cloud Console, configure the OAuth consent screen. While the app is in testing mode, add your Google account as a test user.
+   - Create an OAuth client ID of type **Web application**.
+   - In the OAuth client, add `http://localhost:3000` as an authorized JavaScript origin. Add your production app origin after deployment.
+   - For its authorized redirect URI, use the exact callback URL displayed for Google in Supabase **Authentication → Providers → Google**. This is the Supabase project callback (usually `https://<project-ref>.supabase.co/auth/v1/callback`), not the app's `/auth/callback` URL.
+   - Copy the Google client ID and client secret into the Google provider settings in Supabase, enable the provider, and save.
+   - Keep `http://localhost:3000/auth/callback` in Supabase's redirect allow list. Add the production app callback there after deployment.
+   - The login page's **Continue with Google** button uses this provider. Email/password sign-in works independently.
 5. If you do not already have `.env.local`, copy `.env.example` to it. Fill `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Do not overwrite an existing `.env.local` that contains your keys.
 6. Install dependencies and start the app:
 
@@ -135,6 +142,19 @@ Use Node.js 22.6 or newer and npm.
    npm test
    npm run build
    ```
+
+### Troubleshooting Supabase login
+
+- If login says it could not reach Supabase / `Failed to fetch`, confirm that `NEXT_PUBLIC_SUPABASE_URL` is the project URL and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is the publishable key from that **same** Supabase project. Do not use the secret key in the browser.
+- Confirm the Supabase project is active and your computer can reach it. You can open `https://<project-ref>.supabase.co/auth/v1/health` in a browser; a successful response confirms the Auth endpoint is reachable.
+- After editing `.env.local`, stop and restart `npm run dev`. Next.js reads these public environment variables when the dev server starts.
+- If email/password returns an authentication error rather than a fetch error, verify the account exists and confirm its email if email confirmation is enabled.
+- If Google login reports that the provider is unsupported, enable Google in Supabase **Authentication → Providers**. If Google reports a redirect URI mismatch, compare the Google Cloud authorized redirect URI with the exact callback URL shown by Supabase. The app callback (`/auth/callback`) must separately be allowed in Supabase URL Configuration.
+- Do not paste or share your Supabase keys, Google client secret, or `.env.local` contents when troubleshooting.
+
+### Troubleshooting hydration warnings
+
+If the mismatch specifically names an unexpected `katalonextensionid` attribute on `<html>`, the Katalon browser extension injected it before React loaded. The root layout suppresses attribute warnings on that one element; for a clean browser test, disable the extension for localhost or use a clean browser profile. This does not suppress hydration warnings inside the app's page content.
 
 ## Phase 2: catalog and FAQ test
 

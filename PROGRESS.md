@@ -39,6 +39,8 @@ This file is the phase-by-phase source of truth for implementation status. Updat
 - Configure Supabase Auth email and optional Google provider settings.
 - Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to `.env.local`.
 - Test real sign-up, callback, business creation, and tenant isolation with separate Supabase accounts.
+- Local config variable names and publishable-key format are present, but the Supabase Auth health check failed DNS resolution in the current environment; live login is still unverified. Confirm reachability from the user's machine.
+- Google OAuth requires configuring Google Cloud credentials and enabling the Google provider in Supabase; exact steps are in `README.md`.
 
 ## Phase 2 — Product catalog and FAQs
 

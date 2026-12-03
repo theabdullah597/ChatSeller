@@ -11,7 +11,7 @@ export default async function LoginPage({ searchParams }: Props) {
       initialMode={params.mode === "signup" ? "signup" : "login"}
       initialError={
         params.error === "oauth"
-          ? "Google sign-in could not be completed. Please try again."
+          ? "Google sign-in was not completed. Check the Google provider setup in Supabase, then try again."
           : params.error === "signout"
             ? "Sign-out could not be completed. Please try again."
             : ""

@@ -10,6 +10,18 @@ type LoginFormProps = {
   initialError?: string;
 };
 
+function getAuthErrorMessage(error: unknown) {
+  if (error instanceof Error && /failed to fetch|fetch failed|networkerror/i.test(error.message)) {
+    return "Could not reach Supabase. Check that the project URL and publishable key belong to the same active project, then check your internet connection.";
+  }
+
+  if (error instanceof Error && /unsupported provider/i.test(error.message)) {
+    return "Google sign-in is not enabled yet. Enable the Google provider in your Supabase Auth settings.";
+  }
+
+  return error instanceof Error ? error.message : "Unable to authenticate. Please try again.";
+}
+
 export default function LoginForm({ initialMode, initialError = "" }: LoginFormProps) {
   const router = useRouter();
   const [mode, setMode] = useState(initialMode);
@@ -40,7 +52,7 @@ export default function LoginForm({ initialMode, initialError = "" }: LoginFormP
         router.refresh();
       }
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Unable to authenticate. Please try again.");
+      setError(getAuthErrorMessage(submitError));
     } finally {
       setBusy(false);
     }
@@ -48,6 +60,7 @@ export default function LoginForm({ initialMode, initialError = "" }: LoginFormP
 
   async function signInWithGoogle() {
     setError("");
+    setBusy(true);
     try {
       const supabase = createClient();
       const { error: authError } = await supabase.auth.signInWithOAuth({
@@ -56,7 +69,8 @@ export default function LoginForm({ initialMode, initialError = "" }: LoginFormP
       });
       if (authError) throw authError;
     } catch (authError) {
-      setError(authError instanceof Error ? authError.message : "Google sign-in is unavailable.");
+      setError(getAuthErrorMessage(authError));
+      setBusy(false);
     }
   }
 
@@ -66,8 +80,8 @@ export default function LoginForm({ initialMode, initialError = "" }: LoginFormP
         <Link className="text-lg font-bold text-[#167c63]" href="/">ChatSeller</Link>
         <h1 className="mt-7 text-2xl font-bold">{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
         <p className="mt-2 text-sm text-[#64736d]">{mode === "signup" ? "Start setting up your shop assistant." : "Sign in to manage your business."}</p>
-        <button className="mt-6 w-full rounded-xl border border-emerald-900/15 px-4 py-3 font-semibold hover:bg-[#f7f8f6]" onClick={signInWithGoogle} type="button">
-          Continue with Google
+        <button className="mt-6 w-full rounded-xl border border-emerald-900/15 px-4 py-3 font-semibold hover:bg-[#f7f8f6] disabled:opacity-60" disabled={busy} onClick={signInWithGoogle} type="button">
+          {busy ? "Please wait…" : "Continue with Google"}
         </button>
         <div className="my-5 flex items-center gap-3 text-xs text-[#64736d]"><span className="h-px flex-1 bg-emerald-900/10" />OR EMAIL<span className="h-px flex-1 bg-emerald-900/10" /></div>
         <form className="space-y-4" onSubmit={submit}>
